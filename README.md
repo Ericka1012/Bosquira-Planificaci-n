@@ -1,1 +1,1 @@
-# Bosquira-Planificaci-n
+# Bosquira-Planificacion
