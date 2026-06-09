@@ -136,6 +136,36 @@
     .submit-box { flex-direction: column; align-items: flex-start; }
     .footer { padding: 16px 16px 32px; flex-direction: column; gap: 8px; text-align: center; }
   }
+
+  /* TABS */
+  .tab-bar { max-width: 860px; margin: 0 auto; padding: 0 32px 24px; display: flex; gap: 6px; }
+  .tab-btn { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; padding: 7px 18px; border-radius: 20px; border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--ink-soft); cursor: pointer; transition: all 0.15s; }
+  .tab-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .tab-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* PAUTA GRID */
+  .pauta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .pauta-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; transition: border-color 0.15s; }
+  .pauta-card:hover { border-color: var(--border-strong); }
+  .pauta-media { width: 100%; aspect-ratio: 1; background: var(--bg); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .pauta-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pauta-media a { display: block; width: 100%; height: 100%; position: relative; }
+  .pauta-media-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(9,9,9,0.55); padding: 5px 0; text-align: center; font-size: 8px; color: rgba(255,255,255,0.85); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; }
+  .pauta-info { padding: 12px 14px; }
+  .pauta-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .pauta-concepto { font-size: 12px; color: var(--ink-soft); font-weight: 300; line-height: 1.4; }
+  .pauta-comment-wrap { padding: 0 14px 12px; }
+  .pauta-czone { background: #fafaf8; border-top: 0.5px solid var(--border); padding: 12px 14px; display: none; }
+  .pauta-czone.open { display: block; }
+  .pauta-czone textarea { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 300; padding: 8px 12px; border-radius: var(--radius-sm); border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--ink); resize: vertical; min-height: 68px; line-height: 1.5; outline: none; transition: border-color 0.15s; }
+  .pauta-czone textarea:focus { border-color: var(--grad-mid); }
+  .pauta-czone textarea.err { border-color: #e24b4a; }
+  .pauta-czone-actions { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+
+  @media (max-width: 600px) {
+    .pauta-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .tab-bar { padding-left: 16px; padding-right: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -162,6 +192,13 @@
 <div class="controls" id="month-controls">
   <div class="loading-spinner" style="width:18px;height:18px;border-width:1.5px;"></div>
 </div>
+
+<div class="tab-bar" id="tab-bar" style="display:none;">
+  <button class="tab-btn active" id="tab-organico" onclick="switchTab('organico')">Organico</button>
+  <button class="tab-btn" id="tab-pauta" onclick="switchTab('pauta')">Pauta</button>
+</div>
+
+<div id="pauta-content" style="display:none;"></div>
 
 <div id="main-content"></div>
 
@@ -339,10 +376,90 @@ function renderPosts(posts, mi) {
   return h;
 }
 
+var currentTab = 'organico';
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-organico').classList.toggle('active', tab==='organico');
+  document.getElementById('tab-pauta').classList.toggle('active', tab==='pauta');
+  document.getElementById('main-content').style.display = tab==='organico' ? 'block' : 'none';
+  document.getElementById('pauta-content').style.display = tab==='pauta' ? 'block' : 'none';
+  document.getElementById('submit-bar').style.display = tab==='organico' ? 'block' : 'none';
+}
+
+function renderPautaMedia(row) {
+  var link = gv(row,['linkmedia','link media','media','archivo']);
+  var tm = nk(gv(row,['tipomedia','tipo media']));
+  if (!link) return '<div class="pauta-media" style="background:var(--bg);"><span style="font-size:10px;color:var(--ink-muted);">Arte pendiente</span></div>';
+  if (tm==='video'||tm==='reel') {
+    return '<div class="pauta-media"><a class="video-thumb" href="'+link+'" target="_blank"><div class="video-play"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" fill="#fff"/></svg></div><span class="video-tag">Ver video</span></a></div>';
+  }
+  var m2 = link.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (m2) {
+    return '<div class="pauta-media"><a href="'+link+'" target="_blank"><img src="https://drive.google.com/thumbnail?id='+m2[1]+'&sz=w400" alt="Arte"><div class="pauta-media-overlay">Ver imagen</div></a></div>';
+  }
+  return '<div class="pauta-media"><a href="'+link+'" target="_blank" style="font-size:10px;color:var(--ink-muted);">Ver archivo</a></div>';
+}
+
+function renderPauta(posts, mi) {
+  if (!posts.length) return '<div class="section"><p style="padding:40px 0;text-align:center;font-size:13px;color:var(--ink-muted);">Sin piezas de pauta registradas.</p></div>';
+  var h = '<div class="section"><div class="section-label">Piezas de pauta — '+currentMes+'</div><div class="pauta-grid">';
+  posts.forEach(function(p, idx) {
+    var tipo = gv(p,['tipo','type','formato']);
+    var concepto = gv(p,['concepto','concept','tema','titulo']);
+    var cid = 'p-'+mi.nombre+'-'+idx;
+    h += '<div class="pauta-card">';
+    h += renderPautaMedia(p);
+    h += '<div class="pauta-info">';
+    h += '<div class="pauta-header"><span class="post-badge '+tipoClass(tipo)+'">'+tipo+'</span></div>';
+    if (concepto) h += '<div class="pauta-concepto">'+concepto+'</div>';
+    h += '</div>';
+    h += '<div class="pauta-comment-wrap">';
+    h += '<button class="cbtn" id="cbtn-'+cid+'" style="width:100%;justify-content:center;" onclick="togglePC(\'' + cid + '\')">';
+    h += '<svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    h += 'Comentar</button>';
+    h += '</div>';
+    h += '<div class="pauta-czone" id="pcz-'+cid+'">';
+    h += '<textarea id="pta-'+cid+'" placeholder="Ej: Aprobado. / Ajustar el concepto..."></textarea>';
+    h += '<div class="pauta-czone-actions">';
+    h += '<button class="btn-g" onclick="savePC(\'' + cid + '\', \'' + (concepto||tipo).replace(/'/g,"\'") + '\')">Guardar</button>';
+    h += '<button class="btn-c" onclick="togglePC(\'' + cid + '\')">Cancelar</button>';
+    h += '<span class="snote" id="psn-'+cid+'">Guardado</span>';
+    h += '</div></div>';
+    h += '</div>';
+  });
+  h += '</div></div>';
+  return h;
+}
+
+function togglePC(id) {
+  var z = document.getElementById('pcz-'+id);
+  if (z.classList.contains('open')) { z.classList.remove('open'); return; }
+  document.querySelectorAll('.pauta-czone.open').forEach(function(x){ x.classList.remove('open'); });
+  z.classList.add('open');
+  setTimeout(function(){ z.querySelector('textarea').focus(); }, 60);
+}
+
+function savePC(id, label) {
+  var ta = document.getElementById('pta-'+id);
+  var sn = document.getElementById('psn-'+id);
+  var btn = document.getElementById('cbtn-'+id);
+  if (!ta.value.trim()) { ta.classList.add('err'); setTimeout(function(){ ta.classList.remove('err'); },1500); return; }
+  var url = CFG.SCRIPT_URL+'?comment='+encodeURIComponent(ta.value.trim())+'&mes='+encodeURIComponent(currentMes+' (Pauta)')+'&post='+encodeURIComponent(label);
+  fetch(url).then(function(){
+    sn.classList.add('show');
+    btn.classList.add('saved');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="1.8" style="width:13px;height:13px;stroke:currentColor;fill:none;"><polyline points="20 6 9 17 4 12"/></svg> Comentario guardado';
+    setTimeout(function(){ document.getElementById('pcz-'+id).classList.remove('open'); }, 500);
+  }).catch(function(){ alert('Error al enviar. Intenta nuevamente.'); });
+}
+
 function loadMonth(sheetName) {
   currentMes = sheetName;
   comments = {};
   updateCount();
+  currentTab = 'organico';
+  switchTab('organico');
 
   var mi = parseMes(sheetName);
   document.getElementById('hero-month').textContent = mi.nombre;
@@ -350,44 +467,57 @@ function loadMonth(sheetName) {
   document.getElementById('meta-piezas').textContent = '—';
   document.getElementById('submit-bar').style.display = 'none';
   document.getElementById('send-ok').classList.remove('show');
+  document.getElementById('tab-bar').style.display = 'none';
 
   document.querySelectorAll('.month-btn').forEach(function(b) {
     b.classList.toggle('active', b.dataset.s === sheetName);
   });
 
-  var content = document.getElementById('main-content');
-  content.innerHTML = '<div class="section"><div class="loading-state"><div class="loading-spinner"></div>Cargando planificacion...</div></div>';
+  var mainContent = document.getElementById('main-content');
+  var pautaContent = document.getElementById('pauta-content');
+  mainContent.innerHTML = '<div class="section"><div class="loading-state"><div class="loading-spinner"></div>Cargando planificacion...</div></div>';
+  pautaContent.innerHTML = '';
 
-  fetch(CFG.SCRIPT_URL+'?sheet='+encodeURIComponent(sheetName))
-    .then(function(r){ return r.json(); })
-    .then(function(data) {
-      var posts = data.rows || [];
-      // Filtrar filas vacías
-      posts = posts.filter(function(p) {
-        return gv(p,['dia','day','fecha']) !== '';
-      });
-      document.getElementById('meta-piezas').textContent = posts.length+' publicaciones';
-      content.innerHTML =
-        '<div class="section">'+
-          '<div class="section-label">Calendario — '+sheetName+'</div>'+
-          '<div class="legend">'+
-            '<span class="lchip t-reel">Reel</span>'+
-            '<span class="lchip t-estatico">Estatico</span>'+
-            '<span class="lchip t-carrusel">Carrusel</span>'+
-            '<span class="lchip t-story">Story</span>'+
-            '<span class="lchip t-video">Video</span>'+
-          '</div>'+
-          renderCalendar(posts, mi)+
+  // Load both tabs in parallel
+  var orgFetch = fetch(CFG.SCRIPT_URL+'?sheet='+encodeURIComponent(sheetName)).then(function(r){ return r.json(); });
+  var pautaFetch = fetch(CFG.SCRIPT_URL+'?sheet='+encodeURIComponent('Pauta '+sheetName)).then(function(r){ return r.json(); }).catch(function(){ return { rows:[] }; });
+
+  Promise.all([orgFetch, pautaFetch]).then(function(results) {
+    var orgData = results[0];
+    var pautaData = results[1];
+
+    // Organico
+    var posts = (orgData.rows||[]).filter(function(p){ return gv(p,['dia','day','fecha'])!==''; });
+    document.getElementById('meta-piezas').textContent = posts.length+' publicaciones';
+    mainContent.innerHTML =
+      '<div class="section">'+
+        '<div class="section-label">Calendario — '+sheetName+'</div>'+
+        '<div class="legend">'+
+          '<span class="lchip t-reel">Reel</span>'+
+          '<span class="lchip t-estatico">Estatico</span>'+
+          '<span class="lchip t-carrusel">Carrusel</span>'+
+          '<span class="lchip t-story">Story</span>'+
+          '<span class="lchip t-video">Video</span>'+
         '</div>'+
-        '<div class="section">'+
-          '<div class="section-label">Detalle de publicaciones</div>'+
-          renderPosts(posts, mi)+
-        '</div>';
-      document.getElementById('submit-bar').style.display = 'block';
-    })
-    .catch(function(e) {
-      content.innerHTML = '<div class="section"><div class="loading-state" style="color:#e24b4a;">No se pudo cargar la planificacion.</div></div>';
-    });
+        renderCalendar(posts, mi)+
+      '</div>'+
+      '<div class="section">'+
+        '<div class="section-label">Detalle de publicaciones</div>'+
+        renderPosts(posts, mi)+
+      '</div>';
+    document.getElementById('submit-bar').style.display = 'block';
+
+    // Pauta
+    var pautaPosts = (pautaData.rows||[]).filter(function(p){ return gv(p,['tipo','concepto','linkmedia'])!==''; });
+    if (pautaPosts.length > 0) {
+      pautaContent.innerHTML = renderPauta(pautaPosts, mi);
+      document.getElementById('tab-bar').style.display = 'flex';
+    } else {
+      document.getElementById('tab-bar').style.display = 'none';
+    }
+  }).catch(function() {
+    mainContent.innerHTML = '<div class="section"><div class="loading-state" style="color:#e24b4a;">No se pudo cargar la planificacion.</div></div>';
+  });
 }
 
 function initButtons(sheets) {
