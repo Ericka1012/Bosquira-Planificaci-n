@@ -364,9 +364,9 @@ function renderPosts(posts, mi) {
     h += '</div></div>';
     h += '<div class="czone" id="cz-'+cid+'">';
     h += '<div class="czone-label">Comentario sobre <strong>'+labelFull+'</strong></div>';
-    h += '<textarea id="ta-'+cid+'" placeholder="Ej: Aprobado. / Me gustaria ajustar el texto..."></textarea>';
+    h += '<textarea id="ta-'+cid+'" data-label="'+labelFull.replace(/"/g,'&quot;')+'" placeholder="Ej: Aprobado. / Me gustaria ajustar el texto..."></textarea>';
     h += '<div class="czone-actions">';
-    h += '<button class="btn-g" onclick="saveC(\''+cid+'\',\''+labelFull+'\')">Guardar comentario</button>';
+    h += '<button class="btn-g" onclick="saveC(\''+cid+'\')">' + 'Guardar comentario</button>';
     h += '<button class="btn-c" onclick="toggleC(\''+cid+'\')">Cancelar</button>';
     h += '<span class="snote" id="sn-'+cid+'">Guardado</span>';
     h += '</div></div>';
@@ -420,9 +420,9 @@ function renderPauta(posts, mi) {
     h += 'Comentar</button>';
     h += '</div>';
     h += '<div class="pauta-czone" id="pcz-'+cid+'">';
-    h += '<textarea id="pta-'+cid+'" placeholder="Ej: Aprobado. / Ajustar el concepto..."></textarea>';
+    h += '<textarea id="pta-'+cid+'" data-label="'+(concepto||tipo).replace(/"/g,'&quot;')+'" placeholder="Ej: Aprobado. / Ajustar el concepto..."></textarea>';
     h += '<div class="pauta-czone-actions">';
-    h += '<button class="btn-g" onclick="savePC(\'' + cid + '\', \'' + (concepto||tipo).replace(/'/g,"\'") + '\')">Guardar</button>';
+    h += '<button class="btn-g" onclick="savePC(\'' + cid + '\')">Guardar</button>';
     h += '<button class="btn-c" onclick="togglePC(\'' + cid + '\')">Cancelar</button>';
     h += '<span class="snote" id="psn-'+cid+'">Guardado</span>';
     h += '</div></div>';
@@ -440,17 +440,23 @@ function togglePC(id) {
   setTimeout(function(){ z.querySelector('textarea').focus(); }, 60);
 }
 
-function savePC(id, label) {
+function savePC(id) {
   var ta = document.getElementById('pta-'+id);
   var sn = document.getElementById('psn-'+id);
   var btn = document.getElementById('cbtn-'+id);
+  var label = ta.getAttribute('data-label') || id;
   if (!ta.value.trim()) { ta.classList.add('err'); setTimeout(function(){ ta.classList.remove('err'); },1500); return; }
   var url = CFG.SCRIPT_URL+'?comment='+encodeURIComponent(ta.value.trim())+'&mes='+encodeURIComponent(currentMes+' (Pauta)')+'&post='+encodeURIComponent(label);
   fetch(url).then(function(){
-    sn.classList.add('show');
-    btn.classList.add('saved');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="1.8" style="width:13px;height:13px;stroke:currentColor;fill:none;"><polyline points="20 6 9 17 4 12"/></svg> Comentario guardado';
-    setTimeout(function(){ document.getElementById('pcz-'+id).classList.remove('open'); }, 500);
+    if (sn) sn.classList.add('show');
+    if (btn) {
+      btn.classList.add('saved');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="1.8" style="width:13px;height:13px;stroke:currentColor;fill:none;"><polyline points="20 6 9 17 4 12"/></svg> Comentario guardado';
+    }
+    setTimeout(function(){
+      var zone = document.getElementById('pcz-'+id);
+      if (zone) zone.classList.remove('open');
+    }, 500);
   }).catch(function(){ alert('Error al enviar. Intenta nuevamente.'); });
 }
 
@@ -578,10 +584,11 @@ function toggleC(id) {
   setTimeout(function(){ z.querySelector('textarea').focus(); }, 60);
 }
 
-function saveC(id, label) {
+function saveC(id) {
   var ta = document.getElementById('ta-'+id);
   var sn = document.getElementById('sn-'+id);
   var btn = document.getElementById('cbtn-'+id);
+  var label = ta.getAttribute('data-label') || id;
   if (!ta.value.trim()) { ta.classList.add('err'); setTimeout(function(){ ta.classList.remove('err'); },1500); return; }
   comments[id] = { label: label, text: ta.value.trim() };
   sn.classList.add('show');
